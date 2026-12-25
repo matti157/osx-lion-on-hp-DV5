@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>#Nota</key>
+	<string>Config for the HP Pavilion dv5-1170el (FW697EA), Clover r5176, legacy boot. OS X Lion 10.7.5 installer profile (derived from the tested Snow Leopard profile). Keys starting with # are comments.</string>
+	<key>#Variante</key>
+	<string>Lion installer profile: patched DSDT-HP-dv5-1170el-F21 (HPET moved to GSI 23), no custom SSDTs, no table drops, kexts injected from kexts/Other only (kexts/10.7 stays empty)</string>
+	<key>ACPI</key>
+	<dict>
+		<key>#Fixes</key>
+		<string>HYPOTHESIS: typical minimal fix set for ICH9 / Core 2; not individually validated</string>
+		<key>DSDT</key>
+		<dict>
+			<key>Fixes</key>
+			<dict>
+				<key>AddMCHC</key>
+				<true/>
+				<key>FixAirport</key>
+				<false/>
+				<key>FixDisplay</key>
+				<true/>
+				<key>FixHDA</key>
+				<false/>
+				<key>FixHPET</key>
+				<false/>
+				<key>FixIPIC</key>
+				<true/>
+				<key>FixLAN</key>
+				<false/>
+				<key>FixRTC</key>
+				<true/>
+				<key>FixSBUS</key>
+				<true/>
+				<key>FixShutdown</key>
+				<true/>
+				<key>FixTMR</key>
+				<true/>
+				<key>FixUSB</key>
+				<true/>
+			</dict>
+			<key>Name</key>
+			<string>DSDT-HP-dv5-1170el-F21.aml</string>
+		</dict>
+		<key>DisabledAML</key>
+		<array>
+			<string>SSDT-0-CpuPm.aml</string>
+			<string>SSDT-1-Cpu0Ist.aml</string>
+			<string>SSDT-2-ApIst.aml</string>
+			<string>SSDT-3-Cpu0Cst.aml</string>
+			<string>SSDT-4-ApCst.aml</string>
+		</array>
+		<key>SSDT</key>
+		<dict>
+			<key>Generate</key>
+			<dict>
+				<key>CStates</key>
+				<false/>
+				<key>PStates</key>
+				<false/>
+			</dict>
+		</dict>
+	</dict>
+	<key>Boot</key>
+	<dict>
+		<key>#Arguments</key>
+		<string>-v verbose boot; arch=x86_64 forces the 64-bit kernel (the project's kexts are x86_64 only); npci=0x3000 is the boot argument used on the tested laptop</string>
+		<key>#Debug</key>
+		<string>Debug=true: reserve profile for troubleshooting. With it Clover writes its log to the stick (docs/USB-STICK-CORRUPTION.md)</string>
+		<key>Arguments</key>
+		<string>-v arch=x86_64 npci=0x3000</string>
+		<key>Debug</key>
+		<true/>
+		<key>DefaultVolume</key>
+		<string>Mac OS X Install ESD</string>
+		<key>Legacy</key>
+		<string>PBR</string>
+		<key>NeverHibernate</key>
+		<true/>
+		<key>Timeout</key>
+		<integer>20</integer>
+	</dict>
+	<key>Devices</key>
+	<dict>
+		<key>#NoDefaultProperties</key>
+		<string>false: otherwise Clover r5176 (default true when the key is missing) does not inject VRAM,totalsize and NVDA,Display-A/B, and the NVDA driver does not attach</string>
+		<key>NoDefaultProperties</key>
+		<false/>
+		<key>#Audio</key>
+		<string>VoodooHDA is not injected by the installer stick; the postinstall package installs it in the system</string>
+		<key>Audio</key>
+		<dict>
+			<key>Inject</key>
+			<string>No</string>
+		</dict>
+		<key>USB</key>
+		<dict>
+			<key>AddClockID</key>
+			<true/>
+			<key>FixOwnership</key>
+			<true/>
+			<key>Inject</key>
+			<true/>
+		</dict>
+	</dict>
+	<key>GUI</key>
+	<dict>
+		<key>#ScreenResolution</key>
+		<string>Native panel resolution of the dv5-1170el</string>
+		<key>Scan</key>
+		<dict>
+			<key>Entries</key>
+			<true/>
+			<key>Legacy</key>
+			<false/>
+			<key>Linux</key>
+			<false/>
+			<key>Tool</key>
+			<true/>
+		</dict>
+		<key>ScreenResolution</key>
+		<string>1280x800</string>
+		<key>TextOnly</key>
+		<false/>
+		<key>Theme</key>
+		<string>embedded</string>
+	</dict>
+	<key>Graphics</key>
+	<dict>
+		<key>#Inject</key>
+		<string>Clover equivalent of GraphicsEnabler=Yes</string>
+		<key>#NVCAP</key>
+		<string>Not set: Clover's default is used; add one only if the internal display stays black</string>
+		<key>#VRAM</key>
+		<string>512 MB for the GeForce 9600M GT of the dv5 (as reported by System Profiler)</string>
+		<key>Inject</key>
+		<dict>
+			<key>ATI</key>
+			<false/>
+			<key>Intel</key>
+			<false/>
+			<key>NVidia</key>
+			<true/>
+		</dict>
+		<key>LoadVBios</key>
+		<false/>
+		<key>VRAM</key>
+		<integer>512</integer>
+	</dict>
+	<key>KernelAndKextPatches</key>
+	<dict>
+		<key>#AppleRTC</key>
+		<string>HYPOTHESIS: avoids CMOS resets seen on many HP laptops; not tested separately</string>
+		<key>AppleRTC</key>
+		<true/>
+		<key>Debug</key>
+		<false/>
+		<key>KernelLapic</key>
+		<false/>
+		<key>KernelPm</key>
+		<false/>
+	</dict>
+	<key>SMBIOS</key>
+	<dict>
+		<key>#ProductName</key>
+		<string>MacBookPro5,3 (mid 2009, Core 2 Duo, 9600M GT): same era and CPU family as the dv5</string>
+		<key>#SerialNumber</key>
+		<string>Deliberately not set: Clover uses its default serial for the model. Never publish a real serial number in a shared config</string>
+		<key>Mobile</key>
+		<true/>
+		<key>ProductName</key>
+		<string>MacBookPro5,3</string>
+	</dict>
+	<key>SystemParameters</key>
+	<dict>
+		<key>#InjectKexts</key>
+		<string>Yes = always inject the kexts from EFI/CLOVER/kexts/Other (10.7 is empty)</string>
+		<key>InjectKexts</key>
+		<true/>
+		<key>InjectSystemID</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

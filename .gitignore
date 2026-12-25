@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.img
+*.dmg
+*.iso
+*.log
+*.manifest

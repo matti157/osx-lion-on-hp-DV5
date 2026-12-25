@@ -1,0 +1,168 @@
+#!/bin/bash
+# dv5-postinstall - runs inside the OS X Lion installer right after the system has been
+# installed (package listed in Packages/OSInstall.collection).
+#   $1 package path   $2 package destination   $3 target volume mount point   $4 root of target system
+# One function per task. A failing task is logged and never stops the installation:
+# this script always exits 0.
+# Only tools present in the installer environment are used (no python, id, dirname, cmp, shasum),
+# and no here-documents (/tmp is read-only there).
+
+# Kexts copied from the payload into /System/Library/Extensions. To add one, put
+# <name>.kext in src/payload/usr/local/share/hp-dv5/kexts/ and add <name> here.
+KEXTS="AppleRTL8169Ethernet VoodooHDA JMicronSDHC WiFiHpDV5Intel5XXXWithButton"
+# The Wi-Fi driver of this package, and the PCI ID of the card it drives (8086:4237).
+WIFI=WiFiHpDV5Intel5XXXWithButton
+
+PATH="$PATH:/bin:/sbin:/usr/bin:/usr/sbin"
+TARGET="${3:-/}"
+TARGET="${TARGET%/}"
+SHARE="$TARGET/usr/local/share/hp-dv5"
+SLE="$TARGET/System/Library/Extensions"
+LOG="$TARGET/var/log/dv5-postinstall.log"
+STAGE="$SHARE/staging.$$"
+
+log() {
+    { mkdir -p "$TARGET/var/log" && echo "$(date '+%Y-%m-%d %H:%M:%S') dv5-postinstall: $*" >> "$LOG"; } 2>/dev/null
+}
+
+logrun() {   # run a command, append its output to the log, keep its exit status
+    local out rc
+    out=$("$@" 2>&1); rc=$?
+    [ -n "$out" ] && log "$out"
+    return $rc
+}
+
+md5of() {
+    if command -v md5 >/dev/null 2>&1; then md5 -q < "$1"
+    elif command -v openssl >/dev/null 2>&1; then openssl dgst -md5 < "$1" | awk '{print $NF}'
+    else md5sum < "$1" | awk '{print $1}'; fi
+}
+
+# Task: no "Bluetooth Setup Assistant" / "Before You Begin" on PS/2-only machines.
+task_no_bt_assistant() {
+    local pref="$TARGET/Library/Preferences/com.apple.Bluetooth"
+    mkdir -p "$TARGET/Library/Preferences" || return 1
+    defaults write "$pref" BluetoothAutoSeekKeyboard -bool false || return 1
+    defaults write "$pref" BluetoothAutoSeekPointingDevice -bool false || return 1
+    chown root:wheel "$pref.plist" || return 1
+    chmod 644 "$pref.plist" || return 1
+    [ "$(defaults read "$pref" BluetoothAutoSeekKeyboard 2>/dev/null)" = "0" ] || return 1
+    [ "$(defaults read "$pref" BluetoothAutoSeekPointingDevice 2>/dev/null)" = "0" ] || return 1
+}
+
+# true if directory $1 contains exactly the files listed (md5 + path) in manifest $2
+matches_manifest() {
+    local dir="$1" sum rel n=0
+    [ -d "$dir" ] && [ -s "$2" ] || return 1
+    while read -r sum rel; do
+        [ -f "$dir/$rel" ] && [ "$(md5of "$dir/$rel")" = "$sum" ] || return 1
+        n=$((n + 1))
+    done < "$2"
+    [ $n -eq $(($(find "$dir" ! -type d | wc -l))) ]
+}
+
+set_perms() {   # root:wheel; dirs 755, files 644, executables (Contents/MacOS) 755
+    chown -R root:wheel "$1" &&
+    find "$1" -type d -exec chmod 755 {} + &&
+    find "$1" -type f -exec chmod 644 {} + &&
+    find "$1" -type f -path '*/Contents/MacOS/*' -exec chmod 755 {} +
+}
+
+# Install one kext: copy to a staging folder on the same volume, verify, then rename into
+# place. A previous version is kept in $SHARE/previous/. Never leaves a partial kext in SLE.
+install_kext() {
+    local name="$1" src="$SHARE/kexts/$1.kext" list="$SHARE/kexts/$1.md5"
+    local new="$STAGE/$1.kext" dst="$SLE/$1.kext" prev="$SHARE/previous/$1.kext"
+    [ -d "$SLE" ] || { log "$name: no $SLE"; return 1; }
+    [ -d "$src" ] && [ -s "$list" ] || { log "$name: missing from the payload"; return 1; }
+    if [ ! -L "$dst" ] && matches_manifest "$dst" "$list"; then
+        log "$name: already installed"
+        set_perms "$dst"
+        return
+    fi
+    rm -rf "$new"
+    mkdir -p "$STAGE" && cp -R "$src" "$new" || { log "$name: copy failed"; rm -rf "$new"; return 1; }
+    matches_manifest "$new" "$list" || { log "$name: copy does not match the manifest"; rm -rf "$new"; return 1; }
+    set_perms "$new" || { log "$name: cannot set owner/permissions"; rm -rf "$new"; return 1; }
+    if [ -e "$dst" ]; then
+        { mkdir -p "$SHARE/previous" && rm -rf "$prev" && mv "$dst" "$prev"; } ||
+            { log "$name: cannot move the old version away"; rm -rf "$new"; return 1; }
+        log "$name: old version saved in $prev"
+    fi
+    if ! mv "$new" "$dst"; then
+        log "$name: cannot move into place"
+        rm -rf "$dst" "$new"
+        [ -e "$prev" ] && mv "$prev" "$dst"
+        return 1
+    fi
+}
+
+# true if the Info.plist $1 matches the Wi-Fi card. Shell built-ins only (XML or binary plist).
+matches_wifi_card() {
+    local line
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in *0[xX]42378086*) return 0 ;; esac
+    done < "$1"
+    return 1
+}
+
+# Task: move any other driver for the Wi-Fi card out of the way, keeping it in $SHARE/previous/.
+# Does nothing unless the driver of this package is installed, so the card never ends up without one.
+task_old_wifi_drivers() {
+    local kext name dest n rc=0
+    matches_manifest "$SLE/$WIFI.kext" "$SHARE/kexts/$WIFI.md5" || { log "Wi-Fi: new driver not in place, others left alone"; return 1; }
+    for kext in "$SLE"/*.kext; do
+        name="${kext##*/}"
+        [ "$name" = "$WIFI.kext" ] && continue
+        [ -f "$kext/Contents/Info.plist" ] && matches_wifi_card "$kext/Contents/Info.plist" || continue
+        dest="$SHARE/previous/$name"; n=1
+        while [ -e "$dest" ]; do n=$((n + 1)); dest="$SHARE/previous/$n-$name"; done
+        if mkdir -p "$SHARE/previous" && mv "$kext" "$dest"; then
+            log "Wi-Fi: previous driver moved to $dest"
+        else
+            log "Wi-Fi: cannot move $kext"; rc=1
+        fi
+    done
+    return $rc
+}
+
+# Task: DVD drive (one-byte patch of IOAHCISerialATAPI, refused on any other binary).
+task_atapi_patch() {
+    logrun bash "$SHARE/atapi-lion-patch.sh" --volume "${TARGET:-/}" --apply --no-cache
+}
+
+# Task: Clover on the EFI partition of the disk that holds the target volume, so that the laptop
+# starts without the USB stick. installclover.sh checks the disk and writes nothing when in doubt.
+task_clover() {
+    [ -f "$SHARE/installclover.sh" ] || { log "Clover: installclover.sh missing"; return 1; }
+    logrun bash "$SHARE/installclover.sh" --source "$SHARE/clover-internal" "${TARGET:-/}"
+}
+
+# Final step, once, after all changes to /System/Library/Extensions.
+task_kext_caches() {
+    [ -d "$SLE" ] || return 1
+    touch "$SLE" || return 1
+    if [ -z "$TARGET" ]; then
+        logrun kextcache -system-prelinked-kernel || return 1
+        logrun kextcache -system-caches
+    else
+        logrun kextcache -update-volume "$TARGET"
+    fi
+}
+
+run_task() {
+    local rc
+    "$@"; rc=$?
+    if [ $rc -eq 0 ]; then log "$*: OK"; else log "$*: FAILED (rc=$rc)"; fi
+}
+
+trap 'rm -rf "$STAGE"' EXIT
+log "start (target='${TARGET:-/}', pkg='$1')"
+run_task task_no_bt_assistant
+for k in $KEXTS; do run_task install_kext "$k"; done
+run_task task_old_wifi_drivers
+run_task task_atapi_patch
+run_task task_kext_caches
+run_task task_clover
+log "end"
+exit 0

@@ -1,0 +1,11 @@
+# SHA-256 of the files used from the official Clover r5176 release archive CloverV2-5176.zip
+# (https://sourceforge.net/projects/cloverefiboot/files/5176/). Paths are relative to the extracted archive.
+# The archive itself is pinned in scripts/linux/makeusb.sh (CLOVER_ZIP_SHA256).
+f2b49373e72e0ee59e115a7e51de568a9c8960ae38b2d6d7c9d2ec34802bb7e6  CloverV2/Bootloaders/x64/boot6
+35e78beae42111db4b2974d30e37b8ddf2a1e19f898497ec9fcdda278dc20063  CloverV2/Bootloaders/x64/boot7
+62320b98e72ab7c22f75b2896cfe384894e7200fdefc6d901c154c5bd56e135d  CloverV2/EFI/CLOVER/CLOVERX64.efi
+c873c58fe5390316029a5c90f1f5dd86a6428cc111b7134277c9414af5d7d201  CloverV2/BootSectors/boot0af
+135a00207b894e74d77f7532fc81d4a36faf5aacb31e7a137e65f459edabf728  CloverV2/BootSectors/boot1f32
+61aa4e61af59ad578a8110d17e90ba74956c6647fe07e78e591d3831ccf0317b  CloverV2/EFI/CLOVER/drivers/BIOS/EnglishDxe.efi
+9dfb1ee0dd800ed5fbf6b13a8ada1b42398c3b81898ca1a47911a649a8bf142b  CloverV2/EFI/CLOVER/drivers/off/UEFI/FileSystem/VBoxHfs.efi
+c47163c85117278434a9cced2cd1efcac5e5f9eea2b07f853be10cd7e94e4aa0  CloverV2/EFI/CLOVER/drivers/off/UEFI/HID/Ps2MouseDxe.efi
