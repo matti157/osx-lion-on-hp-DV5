@@ -1,5 +1,9 @@
 # Changelog
 
+## After 1.0.0
+
+* Documentation only: `docs/ACPI.md` now describes all four changes in the DSDT (it mentioned two), how to reuse them, and the parts of the table. The table itself has not changed.
+
 ## 1.0.0 (2026-12-25)
 
 First public version.
