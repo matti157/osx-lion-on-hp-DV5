@@ -80,7 +80,21 @@ After some boots, 64 KiB of the boot partition turned up shifted by 16 KiB. The 
 See [docs/UNDER-THE-HOOD.md](docs/UNDER-THE-HOOD.md).
 </details>
 
-The [DSDT](acpi/DSDT-HP-dv5-1170el-F21.aml) (with [source](acpi/DSDT-HP-dv5-1170el-F21.dsl) and [notes](docs/ACPI.md)) is useful on its own, also with other boot loaders or Linux.
+### ⭐ The DSDT is reusable
+
+The DSDT is the table where the BIOS describes the hardware to the operating system. Some parts of HP's version do not suit OS X, so [this one](acpi/DSDT-HP-dv5-1170el-F21.aml) ([source](acpi/DSDT-HP-dv5-1170el-F21.dsl)) changes four things:
+
+| Change | Why |
+| --- | --- |
+| Sixth USB 1.1 controller at its real address | Fixes the hang when going to sleep, [an HP BIOS error](docs/HP-BIOS-USB-SLEEP-BUG.md) |
+| Timer (HPET) on interrupt 23 | The Mac OS X installer stopped freezing (the exact reason is a hypothesis) |
+| Graphics card renamed `GFX0` | OS X can manage its power |
+| Battery values split into single bytes | OS X can read them (untested: the laptop has no battery) |
+
+* **Same laptop, BIOS F.21 and 4 GB of RAM?** You can use the file as it is, even without this project.
+* **Another model, BIOS or amount of RAM?** Do not load it blindly. Take only the change you need into your own table.
+
+**[The DSDT, explained](docs/ACPI.md)** shows each change, how to reuse it, and what the other parts of the table do.
 
 ## 📦 What is in this repository
 
